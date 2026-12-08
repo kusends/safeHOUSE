@@ -1,4 +1,4 @@
-fastapi
-uvicorn[standard]
+ultralytics
 opencv-python
+tqdm
 pyserial

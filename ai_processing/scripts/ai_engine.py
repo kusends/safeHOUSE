@@ -1,8 +1,11 @@
+from pathlib import Path
+
 from ultralytics import YOLO
 import cv2
 
-LP_MODEL_PATH = ../cfg/runs/detect/lp_model-3/weights/best.pt
-OCR_MODEL_PATH = ../cfg/runs/detect/ocr_model/weights/best.pt
+RUNS_DIR = Path(__file__).resolve().parent.parent / "cfg" / "runs" / "detect"
+LP_MODEL_PATH = RUNS_DIR / "lp_model-3" / "weights" / "best.pt"
+OCR_MODEL_PATH = RUNS_DIR / "ocr_model" / "weights" / "best.pt"
 
 def process_image(img_path):
     lp_model = YOLO(LP_MODEL_PATH)

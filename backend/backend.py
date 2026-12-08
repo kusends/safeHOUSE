@@ -1,7 +1,12 @@
 import sqlite3
-from ai_engine import process_image
+import sys
+from pathlib import Path
 
-DB_PATH = ../database/safehouse.db
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.append(str(ROOT / "ai_processing" / "scripts"))
+from ai_engine import process_image  # noqa: E402
+
+DB_PATH = ROOT / "database" / "safehouse.db"
 
 def log_to_database(plate_text, img_path):
     conn = sqlite3.connect(DB_PATH)
@@ -28,11 +33,11 @@ def log_to_database(plate_text, img_path):
     print(f"Added. Number: {plate_text}, Status: {match_status}")
 
 if __name__ == "__main__":
-    test_photo = ../ai_processing/UC3M-LP/test/00000.jpg"
+    test_photo = str(ROOT / "ai_processing" / "UC3M-LP" / "test" / "00000.jpg")
     
     recognized_text = process_image(test_photo)
     
     if recognized_text:
         log_to_database(recognized_text, test_photo)
     else:
-        print("Didn`t found")
+        print("License plate not found")
