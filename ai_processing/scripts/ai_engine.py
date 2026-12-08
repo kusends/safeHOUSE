@@ -1,3 +1,4 @@
+from functools import lru_cache
 from pathlib import Path
 
 from ultralytics import YOLO
@@ -7,11 +8,16 @@ RUNS_DIR = Path(__file__).resolve().parent.parent / "cfg" / "runs" / "detect"
 LP_MODEL_PATH = RUNS_DIR / "lp_model-3" / "weights" / "best.pt"
 OCR_MODEL_PATH = RUNS_DIR / "ocr_model" / "weights" / "best.pt"
 
-def process_image(img_path):
-    lp_model = YOLO(LP_MODEL_PATH)
-    ocr_model = YOLO(OCR_MODEL_PATH)
+@lru_cache(maxsize=1)
+def load_models():
+    """Load both YOLO models once and reuse them for every image."""
+    return YOLO(LP_MODEL_PATH), YOLO(OCR_MODEL_PATH)
 
-    img = cv2.imread(img_path)
+
+def process_image(img_path):
+    lp_model, ocr_model = load_models()
+
+    img = cv2.imread(str(img_path))
     if img is None:
         return None
 

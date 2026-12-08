@@ -1,4 +1,8 @@
 ultralytics
 opencv-python
+shapely
 tqdm
 pyserial
+fastapi
+uvicorn[standard]
+python-multipart

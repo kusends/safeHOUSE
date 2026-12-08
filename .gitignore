@@ -23,4 +23,6 @@ coverage.xml
 *.db
 captured_image.jpg
 processed_image.jpg
-.vs/
+.vs/
+# uploaded photos
+backend/uploads/
