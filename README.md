@@ -1,11 +1,9 @@
 # safeHOUSE – automatic license plate recognition for a gated area
 
 safeHOUSE is a prototype access-control system: a camera at the gate takes a photo of a car,
-two YOLOv8 models find the license plate and read its characters, and the result is checked
-against a database of registered vehicles and written to an access log.
-
-> **Status:** in development. The recognition pipeline and the database logging work.
-> The web interface and the laser barrier controller are planned and not implemented yet.
+two YOLOv8 models find the license plate and read its characters, the plate is checked against
+a database of registered vehicles, and the gate's laser/barrier module is switched on for
+allowed cars. Every pass is written to an access log that guards see in a web dashboard.
 
 ## How it works
 
@@ -15,13 +13,19 @@ photo ──► YOLOv8 #1: find the plate ──► crop ──► YOLOv8 #2: de
                          sort characters left → right, join into plate text
                                                   │
                      SQLite: registered vehicle? ──► detection_logs (registered / unregistered)
+                                                  │
+                          active vehicle ──► laser/barrier ON for 5 s (serial)
 ```
 
 1. **Plate detection** – YOLOv8n trained to find the license plate in a full photo.
 2. **Character recognition (OCR)** – a second YOLOv8n treats every letter and digit as an object
    class; detected characters are sorted by their x coordinate to build the plate string.
 3. **Access log** – the plate is looked up in the `vehicles` table and every pass is stored in
-   `detection_logs` with its status and photo path.
+   `detection_logs` with its status and photo path. Flagged vehicles are logged but denied.
+4. **Gate hardware** – for an allowed car the laser/barrier module gets `ON`, and `OFF`
+   after 5 seconds, over a serial port (see `laser_controllers/laser_control.py`).
+5. **Web dashboard** – a FastAPI backend serves a page where a guard uploads a camera photo,
+   sees the recognized plate and the decision, registers vehicles and watches the live log.
 
 ## Results
 
@@ -57,28 +61,55 @@ pip install -r requirements.txt
 # create the database (database/safehouse.db)
 cd database && python init_db.py && cd ..
 
-# recognize a test photo and write the result to the log
-python backend/backend.py
-
-# inspect what is stored
-cd database && python check_db.py
+# start the web dashboard and API, then open http://127.0.0.1:8000
+uvicorn backend.app:app --reload
 ```
 
-`backend.py` expects the UC3M-LP test images in `ai_processing/UC3M-LP/`.
-To train the models yourself, convert the dataset to YOLO format with
-`ai_processing/scripts/labels2yolo.py`.
+Interactive API docs are at http://127.0.0.1:8000/docs.
+
+| Endpoint | What it does |
+|---|---|
+| `POST /api/recognize` | Upload a photo (`photo`, `direction` = in/out), get the plate and access decision |
+| `GET /api/logs` | Latest passes from the access log |
+| `GET /api/vehicles` | Registered vehicles |
+| `POST /api/vehicles` | Register a vehicle (`license_plate`, `brand_model`, `status` = active/flagged) |
+
+Command-line check without the web part:
+
+```bash
+python backend/backend.py path/to/photo.jpg
+cd database && python check_db.py   # print everything stored in the database
+```
+
+### Laser / barrier hardware
+
+The microcontroller listens on a serial port for `ON` / `OFF` lines and answers `OK ON` / `OK OFF`.
+Set the port before starting the server:
+
+```bash
+export SAFEHOUSE_SERIAL_PORT=/dev/ttyUSB0   # Windows: set SAFEHOUSE_SERIAL_PORT=COM3
+```
+
+Without this variable the system runs in simulation mode and just prints the commands.
+
+### Training
+
+To train the models yourself, download [UC3M-LP](https://github.com/ramajoballester/UC3M-LP) and
+convert it to YOLO format with `ai_processing/scripts/labels2yolo.py`.
 
 ## Project structure
 
 ```
 ai_processing/scripts/   recognition pipeline (ai_engine.py) and dataset conversion
 ai_processing/cfg/runs/  trained weights, metrics and plots for both models
-backend/                 recognition + database logging
+backend/app.py           FastAPI app: API + serves the dashboard
+backend/db.py            SQLite queries (logging, vehicles)
+backend/backend.py       command-line recognition of one photo
 database/                schema creation and inspection scripts
-frontend/                web interface (planned)
-laser_controllers/       barrier/laser control over serial (planned)
+frontend/index.html      guard dashboard (HTML + vanilla JS)
+laser_controllers/       laser/barrier control over serial
 ```
 
 ## Tech stack
 
-Python · Ultralytics YOLOv8 · OpenCV · SQLite
+Python · Ultralytics YOLOv8 · OpenCV · FastAPI · SQLite · pyserial · HTML/JS
